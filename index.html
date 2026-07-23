@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gestor de Órdenes de Transporte SAP</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🚚</text></svg>">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+
+<header class="app-header">
+  <div class="app-header__title">
+    <span class="app-header__icon">🚚</span>
+    <div>
+      <h1>Gestor de Órdenes de Transporte SAP</h1>
+      <p class="app-header__subtitle">Administra tus proyectos y OT localmente — tus datos son un archivo JSON que tú controlas</p>
+    </div>
+  </div>
+  <div class="app-header__actions">
+    <button id="btnExportar" class="btn btn--ghost">⭳ Exportar todo</button>
+    <button id="btnImportar" class="btn btn--ghost">⭱ Importar JSON</button>
+    <input type="file" id="inputImportar" accept="application/json,.json" hidden>
+  </div>
+</header>
+
+<main class="app-main">
+
+  <!-- ================= VISTA: HOME (lista de proyectos) ================= -->
+  <section id="vistaHome" class="vista">
+    <div class="toolbar">
+      <input type="search" id="buscarProyecto" class="input" placeholder="Buscar proyecto…">
+      <button id="btnNuevoProyecto" class="btn btn--primary btn--dark">+ Nuevo proyecto</button>
+    </div>
+
+    <ul id="listaProyectos" class="grid-proyectos"></ul>
+    <p id="vacioProyectosMsg" class="vacio-msg" hidden>
+      No tienes proyectos todavía.<br>
+      Crea uno nuevo o importa un JSON exportado previamente.
+    </p>
+  </section>
+
+  <!-- ================= VISTA: PROYECTO (lista de OT) ================= -->
+  <section id="vistaProyecto" class="vista" hidden>
+    <div class="proyecto-header">
+      <button id="btnVolverHome" class="btn btn--ghost btn--dark">← Proyectos</button>
+      <div class="proyecto-header__info">
+        <h2 id="proyectoNombreTitulo">Proyecto</h2>
+        <p id="proyectoDescTitulo" class="proyecto-header__desc"></p>
+      </div>
+      <button id="btnEditarProyecto" class="icon-btn" title="Editar proyecto">✎</button>
+      <button id="btnVaciarProyecto" class="btn btn--danger-ghost btn--dark">🗑 Vaciar OT</button>
+    </div>
+
+    <div class="toolbar">
+      <button id="btnNueva" class="btn btn--primary btn--dark">+ Nueva OT</button>
+      <button id="btnExportarExcel" class="btn btn--ghost btn--dark">📊 Exportar a Excel</button>
+      <input type="search" id="buscar" class="input" placeholder="Buscar por número o descripción…">
+
+      <div class="filtro-grupo" id="filtroTipo">
+        <span class="filtro-grupo__label">Tipo:</span>
+        <button class="chip chip--all is-active" data-filter-tipo="TODOS">Todos</button>
+        <button class="chip chip--workbench" data-filter-tipo="WORKBENCH">🔧 Workbench</button>
+        <button class="chip chip--customizing" data-filter-tipo="CUSTOMIZING">⚙️ Customizing</button>
+        <button class="chip chip--copia" data-filter-tipo="COPIA">📄 Copia</button>
+      </div>
+
+      <select id="filtroEstado" class="input input--select">
+        <option value="TODOS">Todos los estados</option>
+        <option value="PENDIENTE">Pendiente</option>
+        <option value="LIBERADA">Liberada</option>
+        <option value="EN_QAS">En QAS</option>
+        <option value="EN_PRD">En PRD</option>
+        <option value="CANCELADA">Cancelada</option>
+      </select>
+
+      <span class="contador" id="contador">0 OT</span>
+    </div>
+
+    <div class="leyenda">
+      <span class="leyenda__item"><i class="dot dot--workbench"></i>Workbench</span>
+      <span class="leyenda__item"><i class="dot dot--customizing"></i>Customizing</span>
+      <span class="leyenda__item"><i class="dot dot--copia"></i>Copia</span>
+      <span class="leyenda__hint">Arrastra ⠿ para reordenar</span>
+    </div>
+
+    <div class="lista-wrapper">
+      <ul id="listaOT" class="lista-ot"></ul>
+      <p id="vacioMsg" class="vacio-msg" hidden>No hay órdenes de transporte todavía.<br>Crea una nueva o importa un JSON exportado previamente.</p>
+    </div>
+  </section>
+</main>
+
+<footer class="app-footer">
+  <span>Los datos se guardan solo en este navegador (localStorage) como caché de trabajo. Exporta seguido para tener tu respaldo real en JSON.</span>
+</footer>
+
+<!-- Modal proyecto (nuevo / editar) -->
+<div id="modalProyectoOverlay" class="modal-overlay" hidden>
+  <div class="modal modal--sm" role="dialog" aria-modal="true" aria-labelledby="modalProyectoTitulo">
+    <h2 id="modalProyectoTitulo">Nuevo proyecto</h2>
+    <form id="formProyecto">
+      <input type="hidden" id="proyectoId">
+
+      <label class="field">
+        <span>Nombre del proyecto *</span>
+        <input type="text" id="proyectoNombre" class="input" placeholder="Ej: Migración SAP S/4HANA" required>
+      </label>
+
+      <label class="field">
+        <span>Descripción</span>
+        <textarea id="proyectoDescripcion" class="input" rows="2" placeholder="De qué se trata este proyecto…"></textarea>
+      </label>
+
+      <div class="modal__actions">
+        <button type="button" id="btnCancelarModalProyecto" class="btn btn--ghost">Cancelar</button>
+        <button type="submit" class="btn btn--primary">Guardar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal formulario OT -->
+<div id="modalOverlay" class="modal-overlay" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitulo">
+    <h2 id="modalTitulo">Nueva OT</h2>
+    <form id="formOT">
+      <input type="hidden" id="otId">
+
+      <label class="field">
+        <span>Número de OT *</span>
+        <input type="text" id="otNumero" class="input" placeholder="Ej: DEVK900123" required>
+      </label>
+
+      <label class="field">
+        <span>Tipo *</span>
+        <select id="otTipo" class="input" required>
+          <option value="WORKBENCH">🔧 Workbench</option>
+          <option value="CUSTOMIZING">⚙️ Customizing</option>
+          <option value="COPIA">📄 Copia</option>
+        </select>
+      </label>
+
+      <label class="field">
+        <span>Descripción</span>
+        <textarea id="otDescripcion" class="input" rows="2" placeholder="Qué contiene esta OT…"></textarea>
+      </label>
+
+      <label class="field">
+        <span>Estado</span>
+        <select id="otEstado" class="input">
+          <option value="PENDIENTE">Pendiente</option>
+          <option value="LIBERADA">Liberada</option>
+          <option value="EN_QAS">En QAS</option>
+          <option value="EN_PRD">En PRD</option>
+          <option value="CANCELADA">Cancelada</option>
+        </select>
+      </label>
+
+      <label class="field">
+        <span>Sistema / Cliente destino</span>
+        <input type="text" id="otSistemaDestino" class="input" placeholder="Ej: DEV100 → QAS200 → PRD300">
+      </label>
+
+      <label class="field">
+        <span>Prioridad</span>
+        <select id="otPrioridad" class="input">
+          <option value="MEDIA">Media</option>
+          <option value="ALTA">Alta</option>
+          <option value="BAJA">Baja</option>
+        </select>
+      </label>
+
+      <div class="modal__actions">
+        <button type="button" id="btnCancelarModal" class="btn btn--ghost">Cancelar</button>
+        <button type="submit" class="btn btn--primary">Guardar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal importar -->
+<div id="modalImportOverlay" class="modal-overlay" hidden>
+  <div class="modal modal--sm" role="dialog" aria-modal="true">
+    <h2>Importar JSON</h2>
+    <p>Se detectaron <strong id="importCantidad">0</strong> proyecto(s) en el archivo. ¿Qué quieres hacer?</p>
+    <div class="modal__actions modal__actions--col">
+      <button id="btnImportReemplazar" class="btn btn--danger">Reemplazar todos mis proyectos</button>
+      <button id="btnImportMerge" class="btn btn--primary">Combinar con mis proyectos actuales</button>
+      <button id="btnImportCancelar" class="btn btn--ghost">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast" hidden></div>
+
+<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
